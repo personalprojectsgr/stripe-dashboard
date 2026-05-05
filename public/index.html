@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Stripe Dashboard</title>
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+
+<div id="setupModal" class="modal-overlay" style="display:none">
+  <div class="modal-card">
+    <h2 style="margin-top:0">Stripe Dashboard &mdash; Setup</h2>
+    <p style="color:var(--text-secondary);margin-bottom:18px">Paste a Stripe secret key (<code>sk_live_...</code> or <code>sk_test_...</code>). The key is stored in your browser's <b>localStorage</b> and is sent only to this dashboard server, which uses it solely to call <code>api.stripe.com</code> on your behalf.</p>
+    <input id="setupKeyInput" type="password" placeholder="sk_live_... or sk_test_..." autocomplete="off" spellcheck="false" />
+    <div class="setup-actions">
+      <button id="setupSubmitBtn" class="btn-sm primary" onclick="submitSetupKey()">Save and continue</button>
+      <button class="btn-sm" onclick="document.getElementById('setupKeyInput').type = document.getElementById('setupKeyInput').type === 'password' ? 'text' : 'password'">Show/Hide</button>
+    </div>
+    <div id="setupResult" style="margin-top:12px;font-size:13px"></div>
+    <p id="setupMessage" style="margin-top:14px;color:#c0392b;font-size:13px"></p>
+    <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-secondary)">
+      <b>What this app does:</b> read-only Stripe data viewer + manage payment method domains and configurations. Source code: <span class="mono">routes/stripe.js</span>, <span class="mono">routes/stripe_writes.js</span>.<br>
+      <b>Security:</b> never share your secret key. To rotate, generate a new key in the Stripe Dashboard and click Settings here to swap.
+    </div>
+  </div>
+</div>
+
+<div id="settingsModal" class="modal-overlay" style="display:none">
+  <div class="modal-card">
+    <h2 style="margin-top:0">Settings</h2>
+    <div class="kv-row"><span class="kv-label">Stored key</span><span class="kv-value mono" id="settingsKey">--</span></div>
+    <div class="kv-row"><span class="kv-label">Storage</span><span class="kv-value">browser localStorage</span></div>
+    <div class="setup-actions" style="margin-top:18px">
+      <button class="btn-sm primary" onclick="settingsChangeKey()">Change key</button>
+      <button class="btn-sm danger" onclick="settingsClearKey()">Clear key</button>
+      <button class="btn-sm" onclick="closeSettings()">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="appShell">
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="8" fill="#635bff"/><path d="M14.8 11.6c0-1.2 1-1.7 2.6-1.7 2.3 0 5.2.7 7.4 1.9V6.6c-2.5-1-5-1.4-7.4-1.4-6.1 0-10.1 2.5-10.1 6.7 0 6.5 9 5.4 9 8.2 0 1.4-1.2 1.8-3 1.8-2.6 0-5.8-1-8.4-2.5v5.4c2.9 1.2 5.8 1.8 8.4 1.8 4.5 0 7.6-2.2 7.6-6.5C20.9 13.4 14.8 14.6 14.8 11.6z" fill="white"/></svg>
+    <span id="accountName">Loading...</span>
+  </div>
+
+  <div class="sidebar-section">Overview</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item active" data-page="home" onclick="navigate('home')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1 6v9h5v-5h4v5h5V6L8 1z"/></svg>Home</a>
+  </nav>
+
+  <div class="sidebar-section">Payments</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" data-page="payments" onclick="navigate('payments')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M14 3H2a1 1 0 00-1 1v8a1 1 0 001 1h12a1 1 0 001-1V4a1 1 0 00-1-1zM2 6h12v1H2V6z"/></svg>Payments<span class="nav-badge" id="nav-payments-count"></span></a>
+    <a class="nav-item" data-page="balances" onclick="navigate('balances')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm1 10H7V7h2v4zm0-5H7V4h2v2z"/></svg>Balances<span class="nav-badge" id="nav-balances-count"></span></a>
+    <a class="nav-item" data-page="customers" onclick="navigate('customers')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 8a3 3 0 100-6 3 3 0 000 6zm0 1c-3.3 0-6 1.8-6 4v1h12v-1c0-2.2-2.7-4-6-4z"/></svg>Customers<span class="nav-badge" id="nav-customers-count"></span></a>
+    <a class="nav-item" data-page="payouts" onclick="navigate('payouts')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v2H2zM4 8h8v2H4zM6 12h4v2H6z"/></svg>Payouts<span class="nav-badge" id="nav-payouts-count"></span></a>
+    <a class="nav-item" data-page="disputes" onclick="navigate('disputes')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a1 1 0 011 1v4a1 1 0 01-2 0V5a1 1 0 011-1zm0 8a1 1 0 100-2 1 1 0 000 2z"/></svg>Disputes<span class="nav-badge" id="nav-disputes-count"></span></a>
+    <a class="nav-item" data-page="refunds" onclick="navigate('refunds')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L3 5h3v5h4V5h3L8 1zM2 12h12v2H2z"/></svg>Refunds<span class="nav-badge" id="nav-refunds-count"></span></a>
+    <a class="nav-item" data-page="checkout" onclick="navigate('checkout')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M1 1h2l1.5 8H12l1.5-6H4M5 13a1 1 0 100 2 1 1 0 000-2zm6 0a1 1 0 100 2 1 1 0 000-2z"/></svg>Checkout<span class="nav-badge" id="nav-checkout-count"></span></a>
+    <a class="nav-item" data-page="payment_links" onclick="navigate('payment_links')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M6.5 11.5L5 10l4-4-4-4 1.5-1.5L12 6 6.5 11.5z"/></svg>Payment Links<span class="nav-badge" id="nav-payment_links-count"></span></a>
+    <a class="nav-item" data-page="setup_intents" onclick="navigate('setup_intents')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 0l2 5h5l-4 3 1.5 5L8 10 3.5 13 5 8 1 5h5z"/></svg>Setup Intents<span class="nav-badge" id="nav-setup_intents-count"></span></a>
+  </nav>
+
+  <div class="sidebar-section">Payment methods</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" data-page="payment_method_domains" onclick="navigate('payment_method_domains')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zM2.5 8a5.5 5.5 0 011-3.2c.5 1 1.6 1.7 2.9 2 .1.6.4 1.1.7 1.5-.5.6-1.2 1-2 1.1-.6.1-1.1.4-1.5.8A5.5 5.5 0 012.5 8zm5.5 5.5c-.9 0-1.7-.2-2.4-.6.3-.6.9-1.1 1.6-1.2 1.4-.2 2.6-1 3.3-2.1.4.4.9.7 1.5.8a5.5 5.5 0 01-4 3.1zm5-3.5c-.6-.1-1.1-.4-1.4-.8.6-.7.9-1.6.9-2.5 0-.4-.1-.8-.2-1.2.5.4 1 1 1.3 1.6.1.4.2.9.2 1.4 0 .5-.1 1-.2 1.5-.2 0-.4 0-.6 0z"/></svg>Payment Method Domains<span class="nav-badge" id="nav-payment_method_domains-count"></span></a>
+    <a class="nav-item" data-page="payment_method_configurations" onclick="navigate('payment_method_configurations')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h12v3H2zM2 6.5h12v3H2zM2 11h12v3H2zM4 3.5h2v.5H4zM4 8h2v.5H4zM4 12.5h2v.5H4z"/></svg>Method Configurations<span class="nav-badge" id="nav-payment_method_configurations-count"></span></a>
+    <a class="nav-item" data-page="apple_pay_domains" onclick="navigate('apple_pay_domains')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M11.4 8.5c0-1.4 1.2-2.1 1.2-2.1-.7-1-1.7-1.1-2.1-1.1-.9-.1-1.7.5-2.2.5s-1.2-.5-2-.5c-1 0-2 .6-2.5 1.5-1.1 1.9-.3 4.6.7 6.1.5.7 1.1 1.6 1.9 1.6.8 0 1.1-.5 2.1-.5s1.2.5 2 .5c.8 0 1.4-.7 1.9-1.5.6-.9.9-1.7.9-1.7s-1.9-.7-1.9-2.8zM10 4.4c.4-.5.7-1.2.6-1.9-.6 0-1.3.4-1.7.9-.4.4-.7 1.1-.6 1.8.6.1 1.3-.3 1.7-.8z"/></svg>Apple Pay Domains<span class="nav-badge" id="nav-apple_pay_domains-count"></span></a>
+  </nav>
+
+  <div class="sidebar-section">Billing</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" data-page="subscriptions" onclick="navigate('subscriptions')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 2h8v2H4zM3 5h10v2H3zM2 8h12v6H2z"/></svg>Subscriptions<span class="nav-badge" id="nav-subscriptions-count"></span></a>
+    <a class="nav-item" data-page="invoices" onclick="navigate('invoices')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 1h8a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V2a1 1 0 011-1zm1 3v1h6V4H5zm0 3v1h6V7H5zm0 3v1h4v-1H5z"/></svg>Invoices<span class="nav-badge" id="nav-invoices-count"></span></a>
+    <a class="nav-item" data-page="products" onclick="navigate('products')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h5v5H2zM9 2h5v5H9zM2 9h5v5H2zM9 9h5v5H9z"/></svg>Products</a>
+    <a class="nav-item" data-page="prices" onclick="navigate('prices')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1v14M4 5h8M4 9h8M5 13h6"/></svg>Prices<span class="nav-badge" id="nav-prices-count"></span></a>
+    <a class="nav-item" data-page="coupons" onclick="navigate('coupons')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 4h12v2H2zM2 10h12v2H2zM6 6v4"/></svg>Coupons<span class="nav-badge" id="nav-coupons-count"></span></a>
+    <a class="nav-item" data-page="credit_notes" onclick="navigate('credit_notes')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M4 1h8l-2 3h3L6 15l1-5H4l3-9z"/></svg>Credit Notes<span class="nav-badge" id="nav-credit_notes-count"></span></a>
+  </nav>
+
+  <div class="sidebar-section">Connect & Account</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" data-page="team" onclick="navigate('team')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M5.5 7a2.5 2.5 0 100-5 2.5 2.5 0 000 5zm5 0a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM1 13c0-2 2-3.5 4.5-3.5S10 11 10 13v1H1v-1zm6 0c0-2 2-3.5 4.5-3.5S16 11 16 13v1h-9v-1z"/></svg>Team</a>
+    <a class="nav-item" data-page="bank" onclick="navigate('bank')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1L1 5v1h14V5L8 1zM2 7h2v5H2zM5 7h2v5H5zM9 7h2v5H9zM12 7h2v5h-2zM1 13h14v2H1z"/></svg>Bank Accounts</a>
+    <a class="nav-item" data-page="webhooks" onclick="navigate('webhooks')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 3h12v2H2zM2 7h12v2H2zM2 11h12v2H2z"/></svg>Webhooks</a>
+    <a class="nav-item" data-page="files" onclick="navigate('files')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 1h7l3 3v10a1 1 0 01-1 1H3a1 1 0 01-1-1V2a1 1 0 011-1zm6 0v3h3"/></svg>Files<span class="nav-badge" id="nav-files-count"></span></a>
+  </nav>
+
+  <div class="sidebar-section">More</div>
+  <nav class="sidebar-nav">
+    <a class="nav-item" data-page="events" onclick="navigate('events')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3v4l3 2-.5.8L7 8.5V4h1z"/></svg>Events<span class="nav-badge" id="nav-events-count"></span></a>
+    <a class="nav-item" data-page="radar" onclick="navigate('radar')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1a7 7 0 100 14A7 7 0 008 1zm0 3a4 4 0 110 8 4 4 0 010-8zm0 2a2 2 0 100 4 2 2 0 000-4z"/></svg>Radar</a>
+    <a class="nav-item" data-page="tax" onclick="navigate('tax')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 2h12v3H2zM4 5v9M8 5v9M12 5v9M2 14h12"/></svg>Tax</a>
+    <a class="nav-item" data-page="reporting" onclick="navigate('reporting')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M2 14V8h3v6zM7 14V4h3v10zM12 14V1h3v13z"/></svg>Reporting</a>
+    <a class="nav-item" data-page="terminal" onclick="navigate('terminal')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M3 2h10a1 1 0 011 1v10a1 1 0 01-1 1H3a1 1 0 01-1-1V3a1 1 0 011-1zm1 2v4h8V4H4zm0 6v2h3v-2H4z"/></svg>Terminal</a>
+    <a class="nav-item" data-page="climate" onclick="navigate('climate')"><svg viewBox="0 0 16 16" fill="currentColor"><path d="M8 1c-3 0-5 2.5-5 5.5S5 12 8 15c3-3 5-5 5-8.5S11 1 8 1z"/></svg>Climate</a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="proxy-indicator"><span class="proxy-dot on" id="proxyDot"></span><span id="proxyLabel">Proxy active</span></div>
+  </div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <span class="topbar-title" id="pageTitle">Home</span>
+    <div class="topbar-right">
+      <span class="topbar-badge" id="modeBadge">...</span>
+      <span class="mono text-muted" id="keyDisplay">no key</span>
+      <button class="btn-sm" onclick="openSettings()" title="Settings" style="margin-left:8px">Settings</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="page active" id="page-home"></div>
+    <div class="page" id="page-payments"></div>
+    <div class="page" id="page-balances"></div>
+    <div class="page" id="page-customers"></div>
+    <div class="page" id="page-payouts"></div>
+    <div class="page" id="page-disputes"></div>
+    <div class="page" id="page-refunds"></div>
+    <div class="page" id="page-checkout"></div>
+    <div class="page" id="page-payment_links"></div>
+    <div class="page" id="page-setup_intents"></div>
+    <div class="page" id="page-payment_method_domains"></div>
+    <div class="page" id="page-payment_method_configurations"></div>
+    <div class="page" id="page-apple_pay_domains"></div>
+    <div class="page" id="page-subscriptions"></div>
+    <div class="page" id="page-invoices"></div>
+    <div class="page" id="page-products"></div>
+    <div class="page" id="page-prices"></div>
+    <div class="page" id="page-coupons"></div>
+    <div class="page" id="page-credit_notes"></div>
+    <div class="page" id="page-team"></div>
+    <div class="page" id="page-bank"></div>
+    <div class="page" id="page-webhooks"></div>
+    <div class="page" id="page-files"></div>
+    <div class="page" id="page-events"></div>
+    <div class="page" id="page-radar"></div>
+    <div class="page" id="page-tax"></div>
+    <div class="page" id="page-reporting"></div>
+    <div class="page" id="page-terminal"></div>
+    <div class="page" id="page-climate"></div>
+  </div>
+</div>
+
+</div>
+<script src="/js/app.js"></script>
+<script src="/js/pages.js"></script>
+<script src="/js/pages_pm.js"></script>
+</body>
+</html>

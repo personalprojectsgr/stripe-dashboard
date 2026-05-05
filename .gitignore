@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+_helper.ps1
+_ids.json
+agent-tools/
+.DS_Store
+*.log
+npm-debug.log*
+.vscode/
+.idea/
